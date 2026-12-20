@@ -1,4 +1,3 @@
-import os
 import time
 import streamlit as st
 from google import genai
@@ -9,12 +8,28 @@ st.set_page_config(page_title="فريق الذكاء الاصطناعي", page_i
 st.title("🚀 فريق الوكلاء الأذكياء (Three Potatoes)")
 st.caption("فريق من 3 وكلاء (مخطط + منفذ + مراجع) يتعاونون لحل مهمتك بدقة.")
 
-# 2. الاتصال بعقل Gemini
-api_key = st.secrets["GEMINI_API_KEY"]
+# 2. الاتصال بعقل Gemini وإزالة أي مسافات زائدة من المفتاح
+api_key = st.secrets["GEMINI_API_KEY"].strip()
 client = genai.Client(api_key=api_key)
-MODEL_ID = "gemini-2.5-flash"
 
-# دالة مساعدة لتشغيل كل وكيل بأمان
+# اختيار أفضل نموذج متاح تلقائياً في حسابك لتجنب خطأ 404
+@st.cache_resource
+def get_available_model():
+    preferred = ["gemini-3-flash-preview", "gemini-3.1-flash-lite-preview", "gemini-2.5-flash", "gemini-2.0-flash"]
+    try:
+        available = [m.name.replace("models/", "") for m in client.models.list()]
+        for p in preferred:
+            if p in available:
+                return p
+        for m in available:
+            if "flash" in m:
+                return m
+    except Exception:
+        pass
+    return "gemini-3-flash-preview"
+
+MODEL_ID = get_available_model()
+
 def run_agent(role_instruction: str, task_input: str) -> str:
     response = client.models.generate_content(
         model=MODEL_ID,
@@ -42,7 +57,7 @@ if st.button("تشغيل الفريق ⚡"):
             st.write(plan)
             status1.update(label="✅ 1. انتهى المخطط من وضع الخطة", state="complete", expanded=False)
 
-        time.sleep(2) # استراحة قصيرة لحماية الباقة المجانية
+        time.sleep(2)
 
         # المرحلة 2: الوكيل المنفذ
         with st.status("⚙️ 2. الوكيل المنفذ يكتب الحل الكامل...", expanded=True) as status2:
